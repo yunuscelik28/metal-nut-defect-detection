@@ -143,3 +143,8 @@ file,perimeter,ringPixels,colorPixels,result
 I used an AI assistant (Claude) as a mentor and code reviewer during this project. It told me what to research, reviewed my code after each step and tested my changes on all 335 images.
 
 I wrote the segmentation, the color check, the struct/function refactor, the folder mode with CSV output and the split into modules myself. We did the measurements together: I added the values to the code (perimeter, ring pixels, Lab mean/std, color pixels) and we went through the numbers on all images to pick the thresholds. The bent tab and hole detection also came out of these measurements; Claude wrote the first version and we simplified it together afterwards. Claude also helped with the comments and this README.
+
+## License
+
+The code is released under the MIT License (see [LICENSE](LICENSE)).
+The example images in `docs/images/` are outputs on MVTec AD images and stay under CC BY-NC-SA 4.0.
