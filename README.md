@@ -25,7 +25,7 @@ _Left: result (red = bent tab found outside the nut, green = hole). Right: the n
    - But it is still brighter than the background, so I count gray pixels in a ring 15-50 px outside the nut.
    - Also, a too long perimeter means the shape is wrong.
 3. **Color stain check** (`defect_detector`): pixels on the nut whose Lab `a`/`b` values are outside the range of good nuts (mean ± 3 std).
-4. **Decision**: `DEFECT` if `perimeter > 2300` or `ringPixels > 100` or `colorPixels > 700`.
+4. **Decision**: `DEFECT` if `perimeter > 2300` or `ringPixels > 100` or `colorPixels > 750`.
 
 ## Results
 
@@ -62,6 +62,16 @@ The limits were measured on the same good nuts I tested on, so I added a `--vali
 
 **0 of 74** held-out nuts go over these values, even without any safety margin. That is a good sign, but it does not prove "no false alarms": with 74 images and 0 hits the real false alarm rate could still be a few percent. Also, the maximums of all 242 good nuts (2261 and 634) are the same as the ones on the 146, so the most extreme nuts happened to be in the measuring part. I only tried this one split.
 
+To check this, `--rotate` repeats the split 3 times, so every good nut is in the verification part once. It prints how much bigger (+) or smaller (-) the biggest value of the verification part is than the biggest value of the calibration part:
+
+| Split | Perimeter | Color pixels |
+| ----- | --------- | ------------ |
+| 0     | -0.72%    | -27.6%       |
+| 1     | -0.70%    | **+38.1%**   |
+| 2     | +0.71%    | -54.6%       |
+
+The perimeter limit (2300, 1.7% above the biggest good nut) is safe in all 3 splits. The color limit is not as safe: in split 1 the verification part is 38% above the calibration part. The reason is that one single good nut has 634 color pixels and the next one only 459, so the limit depends on one image. I raised the color limit from 700 to 750. This does not change any result in the table above (the smallest color defect found has 812 pixels), but I picked the number after looking at the test images, so it is not an independent test.
+
 ## Limitations
 
 - **Black stains are not found.** They only change brightness (`L`), and I don't check `L` because it changes too much on good nuts too.
@@ -77,7 +87,7 @@ include/vision/   headers (NutMask, InspectionResult)
 src/
   image_processor.cpp   finds the nut and its hole
   defect_detector.cpp   bent tab and color checks, output image
-  main.cpp              single image, folder and --validate mode
+  main.cpp              single image, folder, --validate and --rotate mode
 docs/images/      example outputs for this README
 data/metal_nut/   the dataset (not in the repo, see below)
 ```
@@ -133,6 +143,7 @@ cmake --build .
 
 ```bash
 ./mtest ../data/metal_nut/train/good --validate
+./mtest ../data/metal_nut/train/good --rotate
 ```
 
 It prints the maximums from the calibration part and how many verification images go over them:
@@ -167,7 +178,7 @@ file,perimeter,ringPixels,colorPixels,result
 
 I used an AI assistant (Claude) as a mentor and code reviewer during this project. It told me what to research, reviewed my code after each step and tested my changes on all 335 images.
 
-I wrote the segmentation, the color check, the struct/function refactor, the folder mode with CSV output and the split into modules myself. We did the measurements together: I added the values to the code (perimeter, ring pixels, Lab mean/std, color pixels) and we went through the numbers on all images to pick the thresholds. The bent tab and hole detection also came out of these measurements; Claude wrote the first version and we simplified it together afterwards. The `--validate` mode (the split, finding the maximums and counting the images over them) I wrote myself; Claude explained my mistakes and I fixed them. Claude also helped with the comments and this README.
+I wrote the segmentation, the color check, the struct/function refactor, the folder mode with CSV output and the split into modules myself. We did the measurements together: I added the values to the code (perimeter, ring pixels, Lab mean/std, color pixels) and we went through the numbers on all images to pick the thresholds. The bent tab and hole detection also came out of these measurements; Claude wrote the first version and we simplified it together afterwards. The `--validate` and `--rotate` modes (the split, finding the maximums, counting the images over them and the percent difference over the 3 splits) I wrote myself; Claude explained my mistakes and I fixed them. Claude also helped with the comments and this README.
 
 ## License
 
