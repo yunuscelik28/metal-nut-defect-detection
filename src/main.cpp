@@ -30,8 +30,8 @@ struct Maxima {
 /*
  * splitDataSet
  * - sorts the paths first, glob does not promise any order
- * - every 3rd image goes to verification (the one with remainder heldOut, 0, 1 or 2),
- *   the rest to calibration
+ * - every 3rd image goes to verification (the one with remainder heldOut, 0, 1
+ * or 2), the rest to calibration
  * - same folder = same split every time, so the result can be repeated
  * files is a copy on purpose, sort changes it and the caller's list stays safe
  */
@@ -150,6 +150,42 @@ int runValidation(const string &folder) {
 }
 
 /*
+ * runRotation
+ * - use it on a folder of good nuts (train/good)
+ * - repeats the split 3 times, every image is in verification exactly once
+ * - prints how much bigger (+) or smaller (-) the biggest value of the
+ *   verification part is than the one of the calibration part, in percent
+ * - compare it with our safety margin: perimeter 1.7%, color 10%
+ * - ring is skipped, its calibration maximum is 0 and we can't divide by 0
+ */
+int runRotation(const string &folder) {
+  vector<string> files;
+  glob(folder + "/*.png", files, false);
+
+  if (files.empty()) {
+    cerr << "Error: folder is empty..." << "\n";
+    return -1;
+  }
+
+  for (int heldOut = 0; heldOut < 3; ++heldOut) {
+    DatasetSplit split = splitDataSet(files, heldOut);
+    Maxima calibMax = findMaxima(split.calibration);
+    Maxima verifMax = findMaxima(split.verification);
+
+    double perimeterDiff = 100.0 * (verifMax.perimeter - calibMax.perimeter) /
+                           calibMax.perimeter;
+    // 100.0 first: colorPixels are int, an int division would cut the decimals
+    double colorDiff = 100.0 * (verifMax.colorPixels - calibMax.colorPixels) /
+                       calibMax.colorPixels;
+
+    cout << "Split: " << heldOut << " :perimeter " << perimeterDiff
+         << "%, color " << colorDiff << "%" << "\n";
+  }
+
+  return 0;
+}
+
+/*
  * runFolder
  * - checks every .png in the folder
  * - writes one line per image to results.csv
@@ -231,8 +267,10 @@ int main(int argc, char **argv) {
   //        results.csv
   //        ./mtest <folder> --validate  -> split check: do limits from 2/3 of
   //                                        the images hold on the other 1/3?
+  //        ./mtest <folder> --rotate    -> same check 3 times, every image is
+  //                                        in the verification part once
   if (argc < 2) {
-    cerr << "Usage: ./mtest <image_or_folder> [--validate]\n";
+    cerr << "Usage: ./mtest <image_or_folder> [--validate | --rotate]\n";
     return -1;
   }
 
@@ -241,6 +279,9 @@ int main(int argc, char **argv) {
   if (filesystem::is_directory(path)) {
     if (argc == 3 && string(argv[2]) == "--validate") {
       return runValidation(path);
+    }
+    if (argc == 3 && string(argv[2]) == "--rotate") {
+      return runRotation(path);
     }
     return runFolder(path);
   }
