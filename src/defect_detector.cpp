@@ -80,9 +80,12 @@ InspectionResult inspectNut(const Mat &image, Mat &comparison) {
   result.colorPixels = countNonZero(colorDefects);
 
   // limits come from the 242 good images: max perimeter 2261,
-  // 0 gray pixels in the ring, at most 634 color pixels
+  // 0 gray pixels in the ring, at most 634 color pixels.
+  // Color limit is 750 (was 700): one single good image decides the maximum
+  // (the next one is 459), so we keep a bigger margin. The smallest color
+  // defect we find has 812 pixels, so nothing is lost.
   result.isDefective = result.perimeter > 2300 || result.ringPixels > 100 ||
-                       result.colorPixels > 700;
+                       result.colorPixels > 750;
 
   // red: gray pixels in the ring, blue: color stain, green: hole
   Mat resultImage = image.clone();
