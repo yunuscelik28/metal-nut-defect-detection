@@ -1,14 +1,152 @@
 #include "defect_detector.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <opencv2/core.hpp>
+#include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
 #include <string>
 #include <vector>
 
 using namespace std;
 using namespace cv;
+
+// two groups of image paths: limits are measured on calibration and then
+// checked on verification (images the limits have never seen)
+struct DatasetSplit {
+  vector<string> calibration;
+  vector<string> verification;
+};
+
+// biggest value of each measurement seen on the calibration images
+struct Maxima {
+  double perimeter = 0.0;
+  int ringPixels = 0;
+  int colorPixels = 0;
+};
+
+/*
+ * splitDataSet
+ * - sorts the paths first, glob does not promise any order
+ * - every 3rd image goes to verification, the rest to calibration
+ * - same folder = same split every time, so the result can be repeated
+ * files is a copy on purpose, sort changes it and the caller's list stays safe
+ */
+DatasetSplit splitDataSet(vector<string> files) {
+  DatasetSplit split;
+  sort(files.begin(), files.end());
+
+  for (int i = 0; i < static_cast<int>(files.size()); ++i) {
+    if (i % 3 == 0) {
+      split.verification.push_back(files[i]);
+    } else {
+      split.calibration.push_back(files[i]);
+    }
+  }
+
+  return split;
+}
+
+/*
+ * findMaxima
+ * - measures every calibration image and keeps the biggest perimeter,
+ *   ring pixels and color pixels
+ * - broken images and images without a nut are skipped
+ */
+Maxima findMaxima(const vector<string> &calib) {
+  Maxima maxima;
+
+  for (int i = 0; i < static_cast<int>(calib.size()); ++i) {
+    Mat img = imread(calib[i]);
+
+    if (img.empty()) {
+      continue;
+    }
+
+    Mat comparison;
+    InspectionResult inspection = inspectNut(img, comparison);
+
+    if (!inspection.processingOk) {
+      continue;
+    }
+
+    if (inspection.perimeter > maxima.perimeter) {
+      maxima.perimeter = inspection.perimeter;
+    }
+    if (inspection.ringPixels > maxima.ringPixels) {
+      maxima.ringPixels = inspection.ringPixels;
+    }
+    if (inspection.colorPixels > maxima.colorPixels) {
+      maxima.colorPixels = inspection.colorPixels;
+    }
+  }
+
+  return maxima;
+}
+
+/*
+ * countExceeding
+ * - counts the images where at least one measurement is bigger than the
+ *   calibration maximum (||, the same "any one is enough" rule as inspectNut)
+ * - on good nuts every image counted here would be a false alarm
+ */
+int countExceeding(const vector<string> &files, const Maxima &calibMax) {
+  int count = 0;
+
+  for (int i = 0; i < static_cast<int>(files.size()); ++i) {
+    Mat img = imread(files[i]);
+
+    if (img.empty()) {
+      continue;
+    }
+
+    Mat comparison;
+    InspectionResult inspection = inspectNut(img, comparison);
+
+    if (!inspection.processingOk) {
+      continue;
+    }
+
+    if (inspection.perimeter > calibMax.perimeter ||
+        inspection.colorPixels > calibMax.colorPixels ||
+        inspection.ringPixels > calibMax.ringPixels) {
+      ++count;
+    }
+  }
+
+  return count;
+}
+
+/*
+ * runValidation
+ * - use it on a folder of good nuts (train/good)
+ * - limits come from the calibration part only, then we count how many of the
+ *   unseen verification images go over them (0 = the limits hold up)
+ */
+int runValidation(const string &folder) {
+  vector<string> files;
+  glob(folder + "/*.png", files, false);
+
+  if (files.empty()) {
+    cerr << "Error: folder is empty..." << "\n";
+    return -1;
+  }
+
+  DatasetSplit split = splitDataSet(files);
+  Maxima maxima = findMaxima(split.calibration);
+  int count = countExceeding(split.verification, maxima);
+
+  cout << "Calibration: " << split.calibration.size() << " images,"
+       << " max perimeter: " << maxima.perimeter << ", "
+       << "max ring: " << maxima.ringPixels << ", "
+       << "max color: " << maxima.colorPixels << "\n";
+  cout << "Verification: " << split.verification.size() << ", " << count
+       << " exceed these values" << "\n";
+
+  return 0;
+}
 
 /*
  * runFolder
@@ -17,6 +155,7 @@ using namespace cv;
  * - prints how many were DEFECT / OK at the end
  * No windows here, otherwise 220 windows would open.
  */
+
 int runFolder(const string &folder) {
   vector<string> files;
   glob(folder + "/*.png", files, false);
@@ -85,16 +224,23 @@ int runFolder(const string &folder) {
 }
 
 int main(int argc, char **argv) {
-  // usage: ./mtest <image>  -> prints the result and shows the image
-  //        ./mtest <folder> -> checks all images, writes results.csv
+  // usage: ./mtest <image>              -> prints the result and shows the
+  // image
+  //        ./mtest <folder>             -> checks all images, writes
+  //        results.csv
+  //        ./mtest <folder> --validate  -> split check: do limits from 2/3 of
+  //                                        the images hold on the other 1/3?
   if (argc < 2) {
-    cerr << "Usage: ./mtest <image_or_folder>\n";
+    cerr << "Usage: ./mtest <image_or_folder> [--validate]\n";
     return -1;
   }
 
   string path = argv[1];
 
   if (filesystem::is_directory(path)) {
+    if (argc == 3 && string(argv[2]) == "--validate") {
+      return runValidation(path);
+    }
     return runFolder(path);
   }
 
