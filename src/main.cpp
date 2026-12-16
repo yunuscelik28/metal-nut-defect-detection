@@ -30,16 +30,17 @@ struct Maxima {
 /*
  * splitDataSet
  * - sorts the paths first, glob does not promise any order
- * - every 3rd image goes to verification, the rest to calibration
+ * - every 3rd image goes to verification (the one with remainder heldOut, 0, 1 or 2),
+ *   the rest to calibration
  * - same folder = same split every time, so the result can be repeated
  * files is a copy on purpose, sort changes it and the caller's list stays safe
  */
-DatasetSplit splitDataSet(vector<string> files) {
+DatasetSplit splitDataSet(vector<string> files, int heldOut) {
   DatasetSplit split;
   sort(files.begin(), files.end());
 
   for (int i = 0; i < static_cast<int>(files.size()); ++i) {
-    if (i % 3 == 0) {
+    if (i % 3 == heldOut) {
       split.verification.push_back(files[i]);
     } else {
       split.calibration.push_back(files[i]);
@@ -134,7 +135,7 @@ int runValidation(const string &folder) {
     return -1;
   }
 
-  DatasetSplit split = splitDataSet(files);
+  DatasetSplit split = splitDataSet(files, 0);
   Maxima maxima = findMaxima(split.calibration);
   int count = countExceeding(split.verification, maxima);
 
