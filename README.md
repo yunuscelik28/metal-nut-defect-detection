@@ -50,6 +50,10 @@ I ran the program on every folder of the dataset:
 
 _Blue = wrong color found on the nut._
 
+### Speed
+
+Folder mode measures the time of `inspectNut` only (`cv::TickMeter`, reading the image from disk is not counted, because I want to measure the algorithm and not the disk). On my PC in WSL2 it takes about **50 ms per image**: 220 images of `train/good` take 11 s. That is about 20 images per second. I did not measure the single steps (Otsu, distance transform, color check) yet, so I don't know which one is the slowest.
+
 ### Do the limits hold on images they have never seen?
 
 The limits were measured on the same good nuts I tested on, so I added a `--validate` mode. It sorts the paths of `train/good`, puts every 3rd image aside (74 images), measures the biggest perimeter, ring pixels and color pixels on the other 146, and counts how many of the 74 go over these maximums.
@@ -166,6 +170,7 @@ Result: DEFECT
 
 $ ./mtest ../data/metal_nut/test/color
 14 DEFECT / 8 OK
+Time: 53.8775 ms per image (1.18531 s total.)
 The results have been written to the results.csv file..
 ```
 
@@ -180,7 +185,7 @@ file,perimeter,ringPixels,colorPixels,result
 
 I used an AI assistant (Claude) as a mentor and code reviewer during this project. It told me what to research, reviewed my code after each step and tested my changes on all 335 images.
 
-I wrote the segmentation, the color check, the struct/function refactor, the folder mode with CSV output and the split into modules myself. We did the measurements together: I added the values to the code (perimeter, ring pixels, Lab mean/std, color pixels) and we went through the numbers on all images to pick the thresholds. The bent tab and hole detection also came out of these measurements; Claude wrote the first version and we simplified it together afterwards. The `--validate` and `--rotate` modes (the split, finding the maximums, counting the images over them and the percent difference over the 3 splits) I wrote myself; Claude explained my mistakes and I fixed them. Claude also helped with the comments and this README.
+I wrote the segmentation, the color check, the struct/function refactor, the folder mode with CSV output and the split into modules myself. We did the measurements together: I added the values to the code (perimeter, ring pixels, Lab mean/std, color pixels) and we went through the numbers on all images to pick the thresholds. The bent tab and hole detection also came out of these measurements; Claude wrote the first version and we simplified it together afterwards. The `--validate` and `--rotate` modes (the split, finding the maximums, counting the images over them and the percent difference over the 3 splits) I wrote myself, and the time measurement in folder mode too; Claude explained my mistakes and I fixed them. Claude also helped with the comments and this README.
 
 ## License
 
