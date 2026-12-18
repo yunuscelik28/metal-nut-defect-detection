@@ -72,6 +72,8 @@ To check this, `--rotate` repeats the split 3 times, so every good nut is in the
 
 The perimeter limit (2300, 1.7% above the biggest good nut) is safe in all 3 splits. The color limit is not as safe: in split 1 the verification part is 38% above the calibration part. The reason is that one single good nut has 634 color pixels and the next one only 459, so the limit depends on one image. I raised the color limit from 700 to 750. This does not change any result in the table above (the smallest color defect found has 812 pixels), but I picked the number after looking at the test images, so it is not an independent test.
 
+I also ran the limits on the 22 nuts of `test/good`: none of them is a DEFECT (biggest perimeter 2257, biggest color value 119). These 22 nuts did not set the limits, because `train/good` alone gives the same maximums (2261 and 634). But 22 images is not much: 0 hits in 22 only says the false alarm rate is probably below about 14% (3/22), so it is a weaker proof than the 74 images above.
+
 ## Limitations
 
 - **Black stains are not found.** They only change brightness (`L`), and I don't check `L` because it changes too much on good nuts too.
