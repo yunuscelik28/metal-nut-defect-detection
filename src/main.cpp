@@ -5,6 +5,7 @@
 #include <iomanip>
 #include <iostream>
 #include <opencv2/core.hpp>
+#include <opencv2/core/utility.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
 #include <string>
@@ -172,8 +173,8 @@ int runRotation(const string &folder) {
     Maxima calibMax = findMaxima(split.calibration);
     Maxima verifMax = findMaxima(split.verification);
 
-    double perimeterDiff = 100.0 * (verifMax.perimeter - calibMax.perimeter) /
-                           calibMax.perimeter;
+    double perimeterDiff =
+        100.0 * (verifMax.perimeter - calibMax.perimeter) / calibMax.perimeter;
     // 100.0 first: colorPixels are int, an int division would cut the decimals
     double colorDiff = 100.0 * (verifMax.colorPixels - calibMax.colorPixels) /
                        calibMax.colorPixels;
@@ -215,6 +216,8 @@ int runFolder(const string &folder) {
   int defectCount = 0;
   int okCount = 0;
 
+  TickMeter tm;
+
   for (int i = 0; i < static_cast<int>(files.size()); ++i) {
     string path = files[i];
 
@@ -227,7 +230,9 @@ int runFolder(const string &folder) {
     }
 
     Mat comparison;
+    tm.start();
     InspectionResult inspection = inspectNut(image, comparison);
+    tm.stop();
 
     if (!inspection.processingOk) {
       cerr << "Error: nut not found" << "\n";
@@ -245,7 +250,12 @@ int runFolder(const string &folder) {
       ++okCount;
     }
   }
-
+  double avgMs, totalMs;
+  avgMs = tm.getTimeMilli();
+  totalMs = tm.getTimeSec();
+  if (tm.getCounter() != 0) {
+    avgMs = avgMs / tm.getCounter();
+  }
   csv.close();
 
   if (!csv) {
@@ -254,7 +264,8 @@ int runFolder(const string &folder) {
   }
 
   cout << defectCount << " DEFECT / " << okCount << " OK  " << "\n";
-
+  cout << "Time: " << avgMs << " ms per image " << "(" << totalMs
+       << " s total.)" << "\n";
   cout << "The results have been written to the results.csv file..\n";
 
   return 0;
