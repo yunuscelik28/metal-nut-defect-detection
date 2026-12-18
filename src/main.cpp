@@ -191,9 +191,10 @@ int runRotation(const string &folder) {
  * - checks every .png in the folder
  * - writes one line per image to results.csv
  * - prints how many were DEFECT / OK at the end
+ * - measures the time of inspectNut only (not imread), so we time the
+ *   algorithm and not the disk, then prints the average per image
  * No windows here, otherwise 220 windows would open.
  */
-
 int runFolder(const string &folder) {
   vector<string> files;
   glob(folder + "/*.png", files, false);
@@ -250,11 +251,10 @@ int runFolder(const string &folder) {
       ++okCount;
     }
   }
-  double avgMs, totalMs;
-  avgMs = tm.getTimeMilli();
-  totalMs = tm.getTimeSec();
+  double avgMs = 0, totalMs = 0;
+  totalMs = tm.getTimeMilli();
   if (tm.getCounter() != 0) {
-    avgMs = avgMs / tm.getCounter();
+    avgMs = totalMs / tm.getCounter();
   }
   csv.close();
 
@@ -264,7 +264,7 @@ int runFolder(const string &folder) {
   }
 
   cout << defectCount << " DEFECT / " << okCount << " OK  " << "\n";
-  cout << "Time: " << avgMs << " ms per image " << "(" << totalMs
+  cout << "Time: " << avgMs << " ms per image " << "(" << totalMs / 1000.0
        << " s total.)" << "\n";
   cout << "The results have been written to the results.csv file..\n";
 
